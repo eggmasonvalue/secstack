@@ -11,6 +11,7 @@ import argparse
 import math
 import os
 import sys
+import time
 from collections import defaultdict
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -33,18 +34,87 @@ def _weekdays(end_date: str, lookback: int) -> list[str]:
     return list(reversed(dates))
 
 
+def _truncate(text: str, limit: int) -> str:
+    """Shorten text with a visible omission marker."""
+    return text if len(text) <= limit else text[: limit - 3] + "..."
+
+
+def _embed_chars(embed: dict) -> int:
+    """Count all text subject to Discord's message-wide embed budget."""
+    return (
+        len(embed.get("title", ""))
+        + len(embed.get("description", ""))
+        + len(embed.get("author", {}).get("name", ""))
+        + len(embed.get("footer", {}).get("text", ""))
+        + sum(len(field["name"]) + len(field["value"]) for field in embed.get("fields", []))
+    )
+
+
+def _limit_embed(embed: dict) -> dict:
+    """Return a copy within individual and aggregate embed text limits."""
+    result = dict(embed)
+    budget = 6000
+    for key, limit in (("title", 256), ("description", 4096)):
+        if key in result:
+            result[key] = _truncate(str(result[key]), min(limit, budget))
+            budget -= len(result[key])
+    for key, subkey, limit in (("author", "name", 256), ("footer", "text", 2048)):
+        if key in result:
+            result[key] = dict(result[key])
+            result[key][subkey] = _truncate(str(result[key].get(subkey, "")), min(limit, budget))
+            budget -= len(result[key][subkey])
+    fields = []
+    for field in result.get("fields", [])[:25]:
+        if budget < 2:
+            break
+        name = _truncate(str(field.get("name") or "n/a"), min(256, budget - 1))
+        budget -= len(name)
+        value = _truncate(str(field.get("value") or "n/a"), min(1024, budget))
+        budget -= len(value)
+        fields.append({**field, "name": name, "value": value})
+    if "fields" in result:
+        result["fields"] = fields
+    return result
+
+
 def _post_discord(webhook_url: str, embeds: list[dict]) -> None:
-    """Post Discord embeds in API-sized batches."""
+    """Pack messages by count and text budget, retrying bounded rate limits."""
     import requests
 
-    for index in range(0, len(embeds), 10):
-        try:
-            response = requests.post(
-                webhook_url, json={"embeds": embeds[index : index + 10]}, timeout=30
+    batches = []
+    batch = []
+    chars = 0
+    for embed in embeds:
+        embed = _limit_embed(embed)
+        size = _embed_chars(embed)
+        if batch and (len(batch) == 10 or chars + size > 6000):
+            batches.append(batch)
+            batch, chars = [], 0
+        batch.append(embed)
+        chars += size
+    if batch:
+        batches.append(batch)
+    for batch in batches:
+        for attempt in range(4):
+            try:
+                response = requests.post(webhook_url, json={"embeds": batch}, timeout=30)
+            except requests.RequestException as exc:
+                raise RuntimeError("Discord webhook transport failed") from exc
+            if 200 <= response.status_code < 300:
+                break
+            if response.status_code == 429 and attempt < 3:
+                delay = _number(response.headers.get("Retry-After"))
+                if delay is None:
+                    try:
+                        delay = _number(response.json().get("retry_after"))
+                    except (ValueError, AttributeError):
+                        pass
+                time.sleep(max(0, delay if delay is not None else 1))
+                continue
+            raise RuntimeError(
+                f"Discord webhook failed: HTTP {response.status_code}: "
+                f"{_truncate(response.text, 2000)}"
             )
-            response.raise_for_status()
-        except requests.RequestException as exc:
-            raise RuntimeError(f"Discord webhook failed: {exc}") from exc
 
 
 def _number(value) -> float | None:
@@ -159,10 +229,14 @@ def tag_move_context(
 
 
 def scan_form4s(dates: list[str], mcap_data: dict) -> tuple[dict[str, list[dict]], dict]:
-    """Collect code-P transactions from Form 4 filings received on given dates."""
+    """Collect code-P rows once per accession, preserving distinct transaction rows.
+
+    The daily index repeats filings under issuer and reporting owner entries.
+    """
     import edgar
 
     purchases_by_ticker: dict[str, list[dict]] = defaultdict(list)
+    seen: set[str] = set()
     stats = {
         "failed_dates": [],
         "filings_seen": 0,
@@ -191,6 +265,13 @@ def scan_form4s(dates: list[str], mcap_data: dict) -> tuple[dict[str, list[dict]
 
         c.log(f"  Found {len(filings)} Form 4 filings")
         for index, filing in enumerate(filings):
+            accession = str(
+                getattr(filing, "accession_no", "") or getattr(filing, "accession_number", "") or ""
+            )
+            if accession and accession in seen:
+                continue
+            if accession:
+                seen.add(accession)
             stats["filings_seen"] += 1
             try:
                 ownership = filing.obj()
@@ -216,9 +297,6 @@ def scan_form4s(dates: list[str], mcap_data: dict) -> tuple[dict[str, list[dict]
                 continue
 
             filing_date = str(getattr(filing, "filing_date", requested_date))
-            accession = str(
-                getattr(filing, "accession_no", "") or getattr(filing, "accession_number", "") or ""
-            )
             cik = str(getattr(ownership.issuer, "cik", "") or "").lstrip("0")
             source_url = c.sec_filing_url(cik, accession) if cik and accession else ""
 
@@ -614,6 +692,13 @@ def _build_discord_embeds(
             f"• {row['insider']} ({row['role']}) — {row['shares']:,.0f} shares @ {_price(row['price'])}"
             for row in cluster["insiders"]
         ]
+        while len("\n".join(descriptions)) > 4096:
+            omitted = len(cluster["insiders"]) - len(descriptions) + 1
+            descriptions.pop()
+            marker = f"... (+{omitted} more)"
+            if len("\n".join([*descriptions, marker])) <= 4096:
+                descriptions.append(marker)
+                break
         embeds.append(
             {
                 "title": f"Insider purchase cluster — {cluster['ticker']} ({cluster['company']})",
@@ -666,7 +751,7 @@ def _build_discord_embeds(
                 ],
             }
         )
-    return embeds
+    return [_limit_embed(embed) for embed in embeds]
 
 
 def main() -> None:

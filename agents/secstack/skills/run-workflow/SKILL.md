@@ -79,6 +79,7 @@ SCHEMA = {
 
 sem = asyncio.Semaphore(4)
 
+
 async def extract_one(ticker: str):
     async with sem:
         return await agent(
@@ -92,10 +93,13 @@ Return exact figures, SEC accession, absolute cached file path, verbatim footnot
             role=f"{ticker}: filing extraction",
         )
 
+
 phase("Extract cohort")
 raw = await asyncio.gather(*(extract_one(t) for t in TICKERS), return_exceptions=True)
 results = [
-    {"ticker": t, "status": "error", "rows": [], "caveats": str(r)} if isinstance(r, Exception) else r
+    {"ticker": t, "status": "error", "rows": [], "caveats": str(r)}
+    if isinstance(r, Exception)
+    else r
     for t, r in zip(TICKERS, raw)
 ]
 print(json.dumps(results, indent=2))

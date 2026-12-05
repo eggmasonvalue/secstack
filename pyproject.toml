@@ -44,6 +44,3 @@ known-first-party = ["diligence", "edgar", "market", "pitch-like-lou", "screen"]
 dev = [
     "ruff>=0.15.18",
 ]
-
-[tool.uv]
-exclude-newer = "7 days"

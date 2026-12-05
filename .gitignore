@@ -2,6 +2,7 @@
 .venv/
 __pycache__/
 *.pyc
+uv.lock
 
 # SEC EDGAR download cache (regenerated on demand)
 sec-cache/
