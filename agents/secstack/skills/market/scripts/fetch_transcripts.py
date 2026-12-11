@@ -104,6 +104,8 @@ def _run_agent_browser(args: list[str], timeout: int = 45) -> str:
             [exe, *args],
             capture_output=True,
             text=True,
+            encoding="utf-8",
+            errors="replace",
             timeout=timeout + 15,
             shell=False,
             env=_browser_env(),
@@ -128,7 +130,13 @@ def _run_agent_browser(args: list[str], timeout: int = 45) -> str:
 def _open_url(url: str, timeout: int = 45) -> bool:
     global _SESSION_STARTED
     _SESSION_STARTED = True
-    return bool(_run_agent_browser(["open", url], timeout=timeout))
+    for attempt in range(1, _MAX_ATTEMPTS + 1):
+        if _run_agent_browser(["open", url], timeout=timeout):
+            return True
+        if attempt < _MAX_ATTEMPTS:
+            c.log(f"  Browser open failed (attempt {attempt}/{_MAX_ATTEMPTS}); retrying...")
+            time.sleep(_RETRY_DELAY * attempt)
+    return False
 
 
 def _close_session() -> None:
