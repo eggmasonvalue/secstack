@@ -72,7 +72,7 @@ system-prompt-viewer package is the sole owner of the `/system-context` overlay.
 `SYSTEM.md` replaces Pi's coding-agent identity. Its `startup-header` extension replaces
 Pi's built-in header with a responsive, theme-adaptive SECstack research mark and interactive
 research pipeline. Coding-task guidance files are not linked, and the filtered `pi-setup` package
-contributes no skills, including `repo-nav` and `bootstrap-docs`. Research runs in the primary
+contributes no skills. Research runs in the primary
 Pi context; no sub-agent package is installed. Authentication, model selection, provider
 configuration, sessions, and unrelated settings remain profile-local and untouched.
 
