@@ -101,7 +101,7 @@ Status: active
 Context: The shared `pi-setup` package now includes global coding guidance and coding-oriented
 skills, but SECstack is a dedicated research profile.
 Decision: Load only SECstack's selected `pi-setup` extensions and themes. Do not link
-`AGENTS.md` or `APPEND_SYSTEM.md`, and exclude `repo-nav` and `bootstrap-docs` by keeping the
+`AGENTS.md` or `APPEND_SYSTEM.md`, and exclude all `pi-setup` skills by keeping the
 package's skill filter empty.
 Tradeoff: The profile does not inherit general coding workflow improvements, preserving a
 smaller research-specific context and avoiding unrelated instructions.

@@ -146,7 +146,7 @@ The SECstack Pi profile manages these as separate top-level Pi packages:
 
 The selected `pi-setup` resources are `btw`, `notify`, `session-context`, `tavily-web`,
 `vibe-spinner`, and the `midnight-pastel`, `pastel-dark`, and `pastel-light` themes. Its
-coding-oriented skills, including `repo-nav` and `bootstrap-docs`, are excluded.
+coding-oriented skills are excluded.
 
 Each independently managed source remains a top-level profile package so
 `pi update --extensions` can update it independently. Third-party resources are not copied
