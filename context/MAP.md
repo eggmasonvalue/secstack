@@ -59,7 +59,7 @@ The bootstrap configures the isolated profile at `~/.pi/secstack-agent`. Its
 
 - this SECstack package;
 - the filtered `pi-setup` package;
-- `pi-system-prompt-viewer`;
+- `pi-context-inspector`;
 - `pi-freeflow`; and
 - `agent-browser`.
 
@@ -67,7 +67,7 @@ Pi installs and updates each source independently. The bootstrap manages only th
 entries, the profile's Pi-managed shell path, the `quietStartup` preference, the profile-local
 Python environment (synced from `agents/secstack/skills/{screen,edgar,market}`),
 and a relative `SYSTEM.md` symlink into the installed SECstack package. The
-system-prompt-viewer package is the sole owner of the `/system-context` overlay. SECstack's
+`pi-context-inspector` package is the sole owner of the `/system-context` overlay. SECstack's
 `restore-tool-envelope` extension restores Pi's live tool snippets and guidelines after
 `SYSTEM.md` replaces Pi's coding-agent identity. Its `startup-header` extension replaces
 Pi's built-in header with a responsive, theme-adaptive SECstack research mark and interactive

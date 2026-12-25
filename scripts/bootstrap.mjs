@@ -34,7 +34,9 @@ const systemPromptPath = join(agentDir, "SYSTEM.md");
 const bashrcPath = join(homedir(), ".bashrc");
 const secstackSource = "git:github.com/eggmasonvalue/secstack";
 const piSetupSource = "git:github.com/eggmasonvalue/pi-setup";
-const systemPromptViewerSource =
+const contextInspectorSource =
+  "git:github.com/eggmasonvalue/pi-context-inspector";
+const legacySystemPromptViewerSource =
   "git:github.com/eggmasonvalue/pi-system-prompt-viewer";
 const agentBrowserSource = "npm:agent-browser";
 const piFreeflowSource = "git:github.com/trefeon/pi-freeflow";
@@ -42,14 +44,15 @@ const piFreeflowSource = "git:github.com/trefeon/pi-freeflow";
 const managedSources = [
   secstackSource,
   piSetupSource,
-  systemPromptViewerSource,
+  contextInspectorSource,
+  legacySystemPromptViewerSource,
   agentBrowserSource,
   piFreeflowSource,
 ];
 
 const desiredPackages = [
   secstackSource,
-  systemPromptViewerSource,
+  contextInspectorSource,
   {
     source: piSetupSource,
     extensions: [

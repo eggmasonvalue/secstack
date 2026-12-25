@@ -140,7 +140,7 @@ The SECstack Pi profile manages these as separate top-level Pi packages:
 - `git:github.com/eggmasonvalue/secstack` — this repository's five skills, research-agent
   prompt envelope, and responsive SECstack startup header
 - `git:github.com/eggmasonvalue/pi-setup` — selected extensions and themes only
-- `git:github.com/eggmasonvalue/pi-system-prompt-viewer` — `/system-context` overlay
+- `git:github.com/eggmasonvalue/pi-context-inspector` — `/system-context` overlay
 - `git:github.com/trefeon/pi-freeflow` — free model provider proxy and relay
 - `npm:agent-browser`
 
