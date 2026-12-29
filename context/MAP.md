@@ -60,7 +60,7 @@ The bootstrap configures the isolated profile at `~/.pi/secstack-agent`. Its
 - this SECstack package;
 - the filtered `pi-setup` package;
 - `pi-context-inspector`;
-- `pi-freeflow`; and
+- `pi-bitter-memory`; and
 - `agent-browser`.
 
 Pi installs and updates each source independently. The bootstrap manages only those package

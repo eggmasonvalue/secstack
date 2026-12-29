@@ -5,55 +5,64 @@ import {
 
 const DEFAULT_TOOLS = ["read", "bash", "edit", "write"];
 
-function formatToolEnvelope(options: BuildSystemPromptOptions): string {
-  const tools = options.selectedTools ?? DEFAULT_TOOLS;
-  const snippets = Object.entries(options.toolSnippets ?? {});
-  const toolsList =
-    snippets.length > 0
-      ? snippets.map(([name, snippet]) => `- ${name}: ${snippet}`).join("\n")
+function buildToolsSection(options: BuildSystemPromptOptions): string {
+  const selected = options.selectedTools ?? DEFAULT_TOOLS;
+  const hidden = new Set(options.hiddenTools ?? []);
+  const declared = selected.filter((name) => !hidden.has(name));
+  const snippets = options.toolSnippets ?? {};
+  const visible = declared.filter((name) => Boolean(snippets[name]));
+  const list =
+    visible.length > 0
+      ? visible.map((name) => `- ${name}: ${snippets[name]}`).join("\n")
       : "(none)";
+  return `${list}\n\nAdditional tools may be available.`;
+}
 
-  const guidelines: string[] = [];
+function buildRulesSection(options: BuildSystemPromptOptions): string {
+  const selected = options.selectedTools ?? DEFAULT_TOOLS;
+  const hidden = new Set(options.hiddenTools ?? []);
+  const declared = selected.filter((name) => !hidden.has(name));
+  const toolGuidelines = options.toolGuidelines ?? {};
+
+  const rules: string[] = [];
   const seen = new Set<string>();
-  const addGuideline = (guideline: string) => {
-    if (!seen.has(guideline)) {
-      seen.add(guideline);
-      guidelines.push(guideline);
-    }
+  const addRule = (rule: string) => {
+    const normalized = rule.trim();
+    if (!normalized || seen.has(normalized)) return;
+    seen.add(normalized);
+    rules.push(normalized);
   };
 
   if (
-    tools.includes("bash") &&
-    !tools.includes("grep") &&
-    !tools.includes("find") &&
-    !tools.includes("ls")
+    declared.includes("bash") &&
+    !declared.includes("grep") &&
+    !declared.includes("find") &&
+    !declared.includes("ls")
   ) {
-    addGuideline("Use bash for file operations like ls, rg, find");
+    addRule("Use bash for file operations like ls, rg, find");
   }
-  for (const guideline of options.promptGuidelines ?? []) {
-    const normalized = guideline.trim();
-    if (normalized) addGuideline(normalized);
+  for (const name of declared) {
+    for (const guideline of toolGuidelines[name] ?? []) addRule(guideline);
   }
-  addGuideline("Be concise in your responses");
-  addGuideline("Show file paths clearly when working with files");
+  for (const guideline of options.promptGuidelines ?? []) addRule(guideline);
+  addRule("Be concise in your responses");
+  addRule("Show file paths clearly when working with files");
 
-  return `Available tools:
-${toolsList}
-
-In addition to the tools above, you may have access to other custom tools depending on the project.
-
-Guidelines:
-${guidelines.map((guideline) => `- ${guideline}`).join("\n")}`;
+  return rules.map((rule) => `- ${rule}`).join("\n");
 }
 
 export default function systemPromptExtension(pi: ExtensionAPI) {
   pi.on("before_agent_start", (event) => {
-    const customPrompt = event.systemPromptOptions.customPrompt;
-    if (!customPrompt || !event.systemPrompt.startsWith(customPrompt)) return;
+    if (!event.systemPromptOptions.customPrompt) return;
 
-    const remainder = event.systemPrompt.slice(customPrompt.length);
-    return {
-      systemPrompt: `${customPrompt}\n\n${formatToolEnvelope(event.systemPromptOptions)}${remainder}`,
-    };
+    // Populate Pi's structured sections instead of returning `systemPrompt`
+    // (which sets `forceSystemPrompt` and swallows sections added by later
+    // extensions such as codemode, session-context, and pi-bitter-memory).
+    event.systemPromptOptions.sections.tools = buildToolsSection(
+      event.systemPromptOptions,
+    );
+    event.systemPromptOptions.sections.rules = buildRulesSection(
+      event.systemPromptOptions,
+    );
   });
 }

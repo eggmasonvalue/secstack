@@ -36,32 +36,38 @@ const secstackSource = "git:github.com/eggmasonvalue/secstack";
 const piSetupSource = "git:github.com/eggmasonvalue/pi-setup";
 const contextInspectorSource =
   "git:github.com/eggmasonvalue/pi-context-inspector";
+const bitterMemorySource = "git:github.com/eggmasonvalue/pi-bitter-memory";
 const legacySystemPromptViewerSource =
   "git:github.com/eggmasonvalue/pi-system-prompt-viewer";
+const legacyPiFreeflowSource = "git:github.com/trefeon/pi-freeflow";
 const agentBrowserSource = "npm:agent-browser";
-const piFreeflowSource = "git:github.com/trefeon/pi-freeflow";
 
 const managedSources = [
   secstackSource,
   piSetupSource,
   contextInspectorSource,
+  bitterMemorySource,
   legacySystemPromptViewerSource,
+  legacyPiFreeflowSource,
   agentBrowserSource,
-  piFreeflowSource,
 ];
 
 const desiredPackages = [
   secstackSource,
   contextInspectorSource,
+  bitterMemorySource,
   {
     source: piSetupSource,
     extensions: [
+      "extensions/annotate.ts",
       "extensions/btw.ts",
+      "extensions/cache-ttl-timer.ts",
       "extensions/notify.ts",
       "extensions/session-context.ts",
+      "extensions/shake.ts",
       "extensions/tavily-web.ts",
+      "extensions/tool-descriptions.ts",
       "extensions/vibe-spinner.ts",
-      "extensions/meta-provider.ts",
     ],
     skills: [],
     prompts: [],
@@ -72,7 +78,6 @@ const desiredPackages = [
     ],
   },
   agentBrowserSource,
-  piFreeflowSource,
 ];
 
 const managedPathMarker = ".pi/secstack-agent";

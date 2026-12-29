@@ -141,12 +141,14 @@ The SECstack Pi profile manages these as separate top-level Pi packages:
   prompt envelope, and responsive SECstack startup header
 - `git:github.com/eggmasonvalue/pi-setup` — selected extensions and themes only
 - `git:github.com/eggmasonvalue/pi-context-inspector` — `/system-context` overlay
-- `git:github.com/trefeon/pi-freeflow` — free model provider proxy and relay
+- `git:github.com/eggmasonvalue/pi-bitter-memory` — compaction archive pointers, workspace
+  session scent, and `deferred` codemode JSONL foraging (`sessions` namespace)
 - `npm:agent-browser`
 
-The selected `pi-setup` resources are `btw`, `notify`, `session-context`, `tavily-web`,
-`vibe-spinner`, and the `midnight-pastel`, `pastel-dark`, and `pastel-light` themes. Its
-coding-oriented skills are excluded.
+The selected `pi-setup` resources are `annotate`, `btw`, `cache-ttl-timer`, `notify`,
+`session-context`, `shake`, `tavily-web`, `tool-descriptions`, `vibe-spinner`, and the
+`midnight-pastel`, `pastel-dark`, and `pastel-light` themes. Its coding-oriented skills
+are excluded.
 
 Each independently managed source remains a top-level profile package so
 `pi update --extensions` can update it independently. Third-party resources are not copied
