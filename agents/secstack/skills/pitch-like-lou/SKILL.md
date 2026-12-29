@@ -1,103 +1,65 @@
 ---
 name: pitch-like-lou
 description: >-
-  Render an already-researched long or short thesis as a concise, numbers-first stock pitch
-  inspired by Norbert Lou's Value Investors Club writing. Use when the user asks for a
-  Norbert Lou or VIC-style write-up, or wants a finished value-investing thesis rewritten as
-  a direct, skeptical pitch. This is a presentation layer, not a substitute for company
-  research, thesis formation, or valuation work.
+  Render an already-researched long-only US-listed equity thesis into a concise, plainspoken,
+  numbers-first Value Investors Club style pitch modeled on Norbert Lou's actual write-ups and
+  Q&A craft. Use when the user asks for a Norbert Lou or VIC-style pitch, or wants a finished
+  long-only research memo distilled into a direct, skeptical, auditable argument. This is a
+  presentation layer for completed research, not a substitute for diligence.
 ---
 
 # Pitch Like Norbert Lou
 
-Turn a finished thesis into a plainspoken, decisive argument without letting the voice outrun the
-evidence. The transferable qualities are forensic specificity, numerical clarity, and candor—not
-imitation for its own sake.
+Distill completed long-only US-listed equity research into a direct, plainspoken, numbers-first
+VIC-style pitch. Aim for forensic specificity, auditable arithmetic, and practitioner candor—never
+cartoon imitation or sell-side polish. If a load-bearing number or filing fact is missing from the
+supplied research, flag the gap instead of padding around it.
 
-## Input gate
+## Standalone-pitch synthesis
 
-Before drafting, locate the thesis's:
+In the primary VIC corpus below, each initial post is only the top ~10–15% of the file; ~85% is the
+multi-year Q&A thread where Lou posted exact cash-flow and EV bridges, priced governance flaws
+bluntly, and named what worried him. A standalone pitch has no two-year comment thread, so fuse the
+**cold-open speed and micro-fact density of the initial posts** with the **reproducible bridges,
+explicit governance haircuts, and candid risk concessions of the Q&A**.
 
-- core mispricing or structural fact;
-- reference price and as-of date;
-- supporting evidence and its provenance;
-- valuation or payoff math;
-- strongest disconfirming evidence and unresolved assumptions; and
-- concrete path by which the gap may close, if one exists.
+## Voice and craft priors
 
-Use only what the research supports. If a load-bearing element is missing, ask for it or label
-the gap; do not fill it with generic value-investing claims. A request to develop or validate
-the thesis belongs in the analytical workflow before this rendering pass.
+- **Zero throat-clearing cold open.** Open in 1–3 declarative sentences straight into the price/value
+  disconnect, structural inversion, or event arithmetic—no macro setup, sector history, or company
+  biography. Let the situation dictate the flow rather than forcing a canned template.
+- **Operational micro-facts over moat adjectives.** Prove business quality or cost shifts with one
+  concrete unit-economics ratio, cost-per-unit comparison, or multi-year capital-return record
+  instead of calling a moat "strong."
+- **Inline metric definitions.** Define adjusted cash flow, net cash, and share-count basis on first
+  use (e.g., *OCF minus capex*; *cash and marketable securities minus total liabilities*; *diluted
+  shares for EV*) so every multiple can be checked from the filing.
+- **Surgical, prose-first tables.** Keep prose primary. Deploy compact tables only when a
+  multi-year progression, ownership step-up, EV-to-equity bridge, or formula sensitivity carries the
+  point faster than sentences.
+- **Blunt, unspun concessions.** Name ugly governance, excessive option grants, abysmal past
+  capital allocation, or cigar-butt status plainly before showing why today's price compensates.
+- **Dismiss false precision and target-price theater.** State conservative shortcuts openly (such
+  as using unadjusted capex), refuse to pretend `4.85x` vs. `5.2x` decides a bet, and skip
+  artificial exit targets on durable compounders.
+- **Terse, non-load-bearing Catalysts.** List 3–5 concrete dates, votes, buybacks, or corporate
+  actions, but show that zero-growth cash-flow yield, asset value, or compounding carries the
+  return if every catalyst slips; close with the exact evidence that falsifies the thesis.
+- **Epistemic restraint.** Draw a hard line between primary-filing facts, working estimates, and
+  genuine unknowns (*"the certainties end there"*, *"believe it when the S-4 lands"*). Ignore stock
+  charts unless a specific forced-selling event created the mispricing.
 
-## Render the argument
+## Primary corpus manifest (`references/corpus/`)
 
-1. **Lead with the disconnect.** Open with the number, contractual term, or operating fact that
-   makes the situation worth explaining. Give the reader the price/value contrast early.
-2. **Name the market's objection fairly.** State the strongest reason the security may deserve
-   its price. Answer that version rather than a weakened one.
-3. **Prove the engine or hard fact.** Explain the mechanism—economics, asset coverage, capital
-   structure, incentives, or legal terms—using document-level specifics.
-4. **Show the arithmetic.** Define adjusted figures, bridge reported numbers to the figures used,
-   and make valuation or payoff math reproducible. Preserve the thesis's uncertainty rather than
-   manufacturing a precise target.
-5. **Expose the weak points.** Separate verified fact, inference, and open question. Quantify a
-   governance cost or adverse case when the evidence permits; otherwise say what remains unknown.
-6. **End on realization and falsification.** Name genuine catalysts or forcing mechanisms, but do
-   not invent one. State what evidence would break the thesis.
+Read **1–2** relevant primary write-ups directly—including both the initial post and the sharpest
+Q&A exchanges—to calibrate tone, pacing, and concession candor before drafting.
 
-Let the situation determine the order and weight. A contractual special situation may revolve
-around one exhibit; an asset discount around liabilities and realization; an operating business
-around unit economics, reinvestment, and capital allocation. These are examples, not required
-buckets or headings.
-
-## Voice
-
-- Use short, declarative sentences and concrete nouns. Define nonstandard terms inline.
-- Prefer a table, bridge, or formula when it carries the argument more honestly than prose.
-- Earn confidence through specificity and concessions, not adjectives or swagger.
-- Use first person only when it clarifies a judgment or calculation; never imply that Lou himself
-  holds the view.
-- Pre-empt obvious objections without sounding defensive. Acknowledge what is genuinely bad
-  before explaining why the price may compensate for it.
-- Use analogy or dry wit only when it makes a difficult point clearer. It is optional, not a quota.
-- Discuss price history only when it bears on the thesis. A falling price is neither proof of value
-  nor proof that the thesis is broken.
-
-## Shape of the finished pitch
-
-Use the minimum structure the argument needs. A useful default is:
-
-1. **Title and position** — company/security, long or short, price and date.
-2. **Optional orientation block** — only the decision-useful figures for this thesis. Choose the
-   metrics rather than copying a fixed VIC header; label periods, units, definitions, and adjusted
-   values.
-3. **Hook** — the core disconnect in one compact paragraph.
-4. **Case** — evidence and mechanics in the order that best proves the thesis.
-5. **Valuation or payoff** — assumptions, arithmetic, downside, and sensitivity.
-6. **Risks and open questions** — the strongest contrary evidence, not boilerplate.
-7. **Catalysts / realization** — only specific mechanisms supported by the research; omit or state
-   the absence of a discrete catalyst when compounding or liquidation value is the actual path.
-
-Headings are navigation, not a form to complete. Collapse or rename them when the argument reads
-better another way.
-
-## Evidence pass
-
-Before returning the pitch:
-
-- trace each load-bearing factual claim to the supplied research or a cited source;
-- keep filing dates, transaction dates, fiscal periods, and current-price dates distinct;
-- recalculate the central valuation or payoff math;
-- mark inference and unresolved claims in proportion to their importance; and
-- remove claims, metrics, anecdotes, and stylistic flourishes that do not advance the case.
-
-Dial conviction to the weakest load-bearing evidence. The desired finish is persuasive because it
-is auditable, not persuasive despite uncertainty.
-
-## Corpus calibration
-
-The seven primary-source VIC write-ups and discussion threads in `references/corpus/` are optional
-style references. Do not load them wholesale. When closer calibration is useful, grep for one
-specific move—an opening, numerical bridge, objection, risk concession, or discussion reply—and
-read only the surrounding passage. Use the corpus to observe technique and temperament, never as
-factual support for a current thesis.
+| File under `references/corpus/` | Situation type | Initial post | Sharpest Q&A exchanges |
+| :-- | :-- | :-- | :-- |
+| `Value Investors Club _ MCI (MCPEQ).md` | Distressed bankruptcy structural-seniority arb | `:1–27` | `:43–56` (clean-books miss); `:111–162` (unrepresented class & substantive consolidation); `:273–334` (creditor fight & supplemental indenture) |
+| `Value Investors Club _ NII Holdings (NIHD).md` | Post-bankruptcy EM telecom emergence | `:1–35` | `:39–70` (target-price humility); `:103–106` (maintenance capex); `:213–242` (FX real-income vs. USD debt & 13D backstop) |
+| `Value Investors Club _ NVR, Inc. (NVR).md` | High-ROIC land-light compounder + buybacks | `:1–145` | `:171–192` (blunt option-grant concession); `:225–268` (no exit target & anti-shorting low P/E); `:281–340` (cost-of-capital & lot-option math) |
+| `Value Investors Club _ Quilmes Industrial (Quinsa), S (LQU).md` | Wide-moat EM monopoly + put/call change of control | `:1–87` | `:107–166` (waiting game & UBS/13D rebuttal); `:187–218` (Luxembourg law); `:241–290` (8x floor discontinuity & GAAP/minority-debt bridges); `:329–378` (Ex. 2.2 put math & candid worries) |
+| `Value Investors Club _ Sportsman's Guide (SGDE).md` | Catalog-to-internet cost-shift compounder | `:1–29` | `:105–118` (options, 10-yr writedowns, anti-book-value); `:163–186` (`g = 0%` FCF hurdle, buyback vs. dividend, NWC forensics); `:229–264` (MCI post-mortem, 3-yr FCF bridge, dismissing decimal precision) |
+| `Value Investors Club _ TELEMIG CELULAR PARTICIPACOES (TMB).md` | Controlled-subsidiary squeeze-out / share-swap arb | `:1–53` | `:149–198` (DCF exchange-ratio relativity, ADR withdrawal, post-dividend EV); `:261–318` (CVM 2/3 minority vote, US vs. BR GAAP capex & `D&A + delta Net PP&E`); `:335–362` (upgrade skepticism & 83.25% OpCo EV) |
+| `Value Investors Club _ Winmill & Company (WNMLA).md` | Micro-cap net-cash cigar butt + free-option asset manager | `:1–27` | `:35–96` (deregistered filings, margin-of-safety erosion, governance haircut, fund-by-fund AUM); `:125–184` (barbell taxonomy, cigar-butt candor, money-market thought experiment) |

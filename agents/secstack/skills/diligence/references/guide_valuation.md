@@ -1,206 +1,90 @@
-# Valuation — match the method to the economics
+# `secstack.value` Bridge Semantics and API Edge Cases
 
-Valuation is a set of conditional claims, not a ritual. Choose methods that fit the business,
-state what each method assumes, and reconcile them to the same security, date, currency, share
-count, and capital structure. Multiple inapplicable methods do not create triangulation.
+Pure stdlib valuation primitives live in `secstack.value` and are exposed on the CLI through `secstack value`.
 
-The bundled scripts cover enterprise DCF and EPV for non-financial operating companies. They do
-not replace a segment model, asset appraisal, transaction waterfall, or probability tree.
-
-## Build the enterprise-to-equity bridge
-
-Before comparing per-share values, show the bridge:
+## JSON-stdin CLI contract (`secstack value`)
 
 ```text
-value of operating assets
-+ excess cash and non-operating assets
-− funded debt
-− preferred and minority interests
-− pension deficits and other senior claims
-− value attributable to outstanding options or similar instruments, if not in shares
-= value of common equity
-÷ consistent diluted share count
-= value per share
+secstack value {dcf,reverse,epv,bridge,payoff,nav,grid} <FILE|->
 ```
 
-Avoid burying all adjustments in “net debt.” Match the bridge date to the base cash flow and
-adjust for material subsequent transactions. Reconcile basic, reported diluted, and modeled
-future shares.
+- **Input shape:** `<FILE>` or `-` (stdin) accepts one JSON object, a JSON array of objects, or JSONL.
+- **Metadata pass-through:** top-level `id`, `name`, `label`, `case`, `scenario`, `ticker`, and `cik` are copied onto every emitted output record for joining.
+- **Validation:** top-level `null` values are stripped before validation; unrecognized keys fail with `unknown_field`.
+- **Rates and scale:** the CLI parses string rates (`"10%"` or `"0.10"`) at any depth for `wacc`, `terminal_growth`, `tax_rate`, `min_growth`, `max_growth`, `stages`, `growth`, `prob`, `proportionate_ownership`, and `realization_fraction`. Direct Python calls require decimal floats (`0.10`). Monetary amounts and `shares` must share one unit scale (e.g., both in millions).
 
-## Enterprise DCF
+## Equity bridge semantics (`bridge`, `dcf`, `reverse_dcf`, `epv`)
 
-### Cash-flow basis
+- **`claims` vs. `net_claims`:** claims are signed — positive amounts are senior to common equity and deducted from EV (debt, preferred, minority claims, explicit governance haircuts); negative amounts are excess cash or non-operating assets and added to equity. CLI rejects supplying both (`conflicting_inputs`); in Python, `claims` (`[{"label"?, "amount"}]`) overrides `net_claims` whenever `claims is not None`.
+- **`proportionate_ownership` (`(0, 1]`, default `1.0`):** scales `ev` only (`attributable_ev = ev * proportionate_ownership`). State `claims` / `net_claims` on an attributable basis so HoldCo claims, subsidiary debt, and intercompany loans are neither omitted nor double-counted.
+- **`options` (`[{"count", "strike"}]`; use `strike: 0` for unvested RSUs):** diluted via the exact treasury-stock fixed point, admitting tranches from lowest strike upward while `strike < implied_per_share`. When `ev <= 0` or `equity_value <= 0`, dilution falls back to market `price` if provided, or `0.0` if `price` is omitted.
 
-The DCF script accepts free cash flow to the firm (FCFF): after-tax operating cash flow before
-interest and net borrowing. Discount FCFF at WACC to obtain enterprise value, then subtract net
-debt and other senior claims. Do not pass owner earnings or FCFE that already includes interest
-and then subtract debt again.
+## Model contracts and edge cases
 
-Read `guide_normalization.md` for the reconciliation. A growing terminal state must include the
-reinvestment needed to support that growth; terminal FCFF cannot assume growth while silently
-removing its capital needs.
+| Model | CLI / Python | Required & key optional fields | Edge cases and failure modes |
+| :-- | :-- | :-- | :-- |
+| **Bridge** | `secstack value bridge` / `bridge()` | `ev`, `shares`; opt `net_claims` or `claims`, `options`, `proportionate_ownership`, `price` | Emits `attributable_ev`, `total_net_claims`, `basic_shares`, `option_dilution_shares`, `diluted_shares`, `dilution_fraction`, `equity_value`, `per_share`, `upside_fraction`. |
+| **DCF** | `secstack value dcf` / `dcf()` | Python: `fcff`, `wacc`, `shares`; CLI accepts `fcff` OR `base_fcff` + `stages` (`[{"growth", "years"}]` or `[[growth, years]]`), never both | Provide **exactly one** of `terminal_growth` or `exit_multiple` (multiplies `fcff[-1]`). `mid_year: true` (JSON boolean on CLI) discounts explicit flows from `t - 0.5`, Gordon TV from `N - 0.5`, and exit-multiple TV from year-end `N`. Stable `warnings`: `nonpositive_terminal_flow`, `high_terminal_share` (`> 0.75`), `nonpositive_equity_value`. `terminal_share_fraction` is `null` when `ev <= 0`. |
+| **Reverse DCF** | `secstack value reverse` / `reverse_dcf()` | `base_fcff`, `years`, `wacc`, `terminal_growth`, `shares`, `price`; opt `net_claims`/`claims`, `options`, `proportionate_ownership`, `min_growth` (`-0.50`), `max_growth` (`1.50`), `mid_year` | Full `options` and `proportionate_ownership` parity with `dcf`. Fails with `no_solution` if `base_fcff <= 0` or no growth rate in `[min_growth, max_growth]` reproduces `price`. Emits `implied_growth_fraction`, `implied_ev`, `terminal_share_fraction`, `residual_per_share`, `warnings`. |
+| **EPV** | `secstack value epv` / `epv()` | `ebit`, `tax_rate`, `wacc`, `shares`; opt `da`, `maint_capex`, plus bridge fields | `normalized_earnings = ebit * (1 - tax_rate) + da - maint_capex`; `ev = normalized_earnings / wacc`. Taxes `ebit` before adding `da` to preserve the depreciation tax shield. Supply **both** `da` and `maint_capex` (positive outflow), or **neither** (assumes `D&A == maint_capex`). `warnings`: `nonpositive_operating_earnings`, `nonpositive_equity_value`. |
+| **Payoff** | `secstack value payoff` / `payoff()` | `scenarios` (`[{"name", "prob", "value", "years"?}]`), `price` | `prob` must sum to `1.0` (within `1e-6`); `value >= 0`. Optional `years > 0` adds `annualized_return_fraction`. `worst_case_return_fraction` scans only `prob > 0` rows; `upside_downside_ratio` is `null` when no scenario loses money. |
+| **NAV bridge** | `secstack value nav` / `nav_bridge()` | `assets` (`[{"label"?, "book_value", "realization_fraction"?}]`), `shares`; opt `liabilities` (`[{"label"?, "amount"}]`), `burn_to_realization`, `deductions` (`[{"label"?, "amount"}]`), `price` | `realization_fraction` defaults to `1.0` (`>= 0`). `liabilities` are positive outflows deducted in full from both `book_nav` and `realizable_nav`. `burn_to_realization` and uniform `deductions` (wind-down costs, taxes, governance haircuts) reduce `realizable_nav` only. |
+| **Grid** | `secstack value grid` / `grid()` | `axes` (`{field: [values]}`), `model` (CLI default `"dcf"`), plus fixed model fields | Evaluates Cartesian product of `axes` with the **last axis varying fastest**. No key may appear in both `axes` and fixed fields. On CLI, infeasible cells write a stderr diagnostic and are omitted without dropping valid cells (exit code `3`). |
 
-### Choose the route
+## Python-only primitives (`secstack.value`)
 
-Use the script path resolved from the installed skill.
+- `project(base, stages)` — grows `base` through `[(growth, years), ...]`; element `0` is year 1.
+- `pv(flows, rate, *, mid_year=False)` — discounts annual flows at year-end or mid-year.
+- `gordon(last_flow, *, growth, rate)` — perpetuity as of final-flow date (`rate > growth`).
+- `solve(fn, target, bounds, *, tol=1e-7, max_iter=120)` — bracketed secant/bisection root finder. Raises `ValueError("no_solution: ...")` when `bounds` lacks a sign change or `fn` jumps across a discontinuity; split brackets around piecewise floors or caps before solving.
 
-**Forward growth sensitivity** works for a positive, normalized FCFF base when a constant rate
-is a tolerable abstraction:
+## Verified examples
 
 ```bash
-python "<skill-dir>/scripts/dcf.py" forward --fcff0 1200 --growth 8,12,16 \
-  --years 10 --terminal-growth 3 --wacc 10 --shares 500 --net-claims 200 --price 75
+# Realizable NAV bridge with uniform deductions over JSON stdin
+secstack value nav - <<'JSON'
+{
+  "case": "asset_floor",
+  "assets": [
+    {"label": "cash_and_mkt_sec", "book_value": 12.4, "realization_fraction": 1.0},
+    {"label": "receivables", "book_value": 3.0, "realization_fraction": "80%"}
+  ],
+  "liabilities": [{"label": "total_liabilities", "amount": 2.1}],
+  "burn_to_realization": 0.4,
+  "deductions": [
+    {"label": "wind_down", "amount": 0.5},
+    {"label": "governance_haircut", "amount": 1.0}
+  ],
+  "shares": 2.5,
+  "price": 2.20
+}
+JSON
+
+# Reverse-DCF grid with options and proportionate ownership
+secstack value grid - --format table --fields wacc,terminal_growth,implied_growth_fraction <<'JSON'
+{
+  "model": "reverse",
+  "base_fcff": 120,
+  "years": 10,
+  "shares": 50,
+  "claims": [{"label": "debt", "amount": 300}, {"label": "excess_cash", "amount": -110}],
+  "options": [{"count": 2.5, "strike": 18}],
+  "proportionate_ownership": "85%",
+  "price": 24,
+  "axes": {"wacc": ["9%", "10%", "11%"], "terminal_growth": ["2%", "3%"]}
+}
+JSON
+
+# Bespoke root-finding in secstack python (invert a custom multiple/contract formula)
+secstack python -c '
+import json
+from secstack.value import bridge, solve
+
+implied_ev = solve(
+    lambda ev: bridge(ev, shares=50, net_claims=190, options=[{"count": 2.5, "strike": 18}])["per_share"],
+    target=24.0,
+    bounds=(200.0, 4000.0),
+)
+print(json.dumps({"implied_ev": round(implied_ev, 4)}))
+'
 ```
-
-Comma-separated growth values vary growth while holding every other input fixed. They are a
-sensitivity, not complete bear/base/bull scenarios. Run separate commands when margins,
-reinvestment, WACC, dilution, or the capital structure also differ.
-
-**Explicit forecast** is preferable when FCFF begins negative or changes shape. Forecast each
-year from revenue, margin, tax, reinvestment, and working-capital drivers:
-
-```bash
-python "<skill-dir>/scripts/dcf.py" forecast --fcff=-20,10,45,80,110 \
-  --terminal-growth 2.5 --wacc 12 --shares 30 --net-claims 66 --price 8
-```
-
-The final explicit FCFF must be positive because it anchors a Gordon terminal value. Make the
-transition to stable economics plausible rather than jumping from an immature margin directly
-to perpetuity.
-
-**Reverse growth DCF** asks which constant positive-FCFF growth rate equates the model to price:
-
-```bash
-python "<skill-dir>/scripts/dcf.py" reverse --price 75 --fcff0 1200 --years 10 \
-  --terminal-growth 3 --wacc 10 --shares 500 --net-claims 200
-```
-
-The answer is conditional on every other input. It is informative only when positive base FCFF
-and the model shape represent the business. It does not solve for revenue growth, margin, or
-dilution, and it should not be presented as “the market's” unique forecast. For an immature
-business, construct an operating model and test combinations of scale, margin, reinvestment,
-and dilution that reconcile to price instead.
-
-### Terminal value
-
-A terminal state should be economically mature:
-
-- terminal growth is consistent with the currency and long-run market opportunity;
-- return on new capital and reinvestment support the growth rate;
-- margins and competitive position have faded or stabilized plausibly;
-- capital intensity, taxes, and dilution are normalized; and
-- WACC exceeds terminal growth.
-
-Report the terminal value as a percentage of enterprise value and cross-check its implied
-terminal multiple. A high percentage is not automatically wrong, but it identifies where the
-model is least anchored by near-term evidence.
-
-## Earnings Power Value
-
-EPV capitalizes normalized no-growth operating earnings at WACC. Without the optional
-maintenance-capex refinement, it assumes D&A and maintenance capex offset:
-
-```text
-normalized after-tax EBIT = EBIT × (1 − normalized cash tax rate)
-operating cash earnings    = after-tax EBIT + D&A − maintenance capex
-EPV of operations          = operating cash earnings ÷ WACC
-```
-
-Use the D&A refinement only when both D&A and maintenance capex are estimated on a consistent
-basis:
-
-```bash
-python "<skill-dir>/scripts/epv.py" --ebit 600 --tax 21 --wacc 9 \
-  --shares 500 --net-claims 200 --da 100 --maint-capex 85 --price 10
-```
-
-EPV is a no-growth operating case, not a guaranteed floor. It can overstate value when earnings
-are cyclical, assets are deteriorating, maintenance investment is understated, customers are
-leaving, or liabilities sit outside the model. For cyclicals, use defensible mid-cycle earnings
-and separately test trough liquidity.
-
-## Relative and transaction evidence
-
-Use multiples only when numerator, denominator, growth, accounting, leases, and capital
-structure are comparable. Match enterprise multiples with pre-interest measures and equity
-multiples with post-interest measures. Explain why a peer deserves the same or a different
-multiple; an automated peer table is only a candidate list.
-
-Useful anchors may include EV/EBIT, EV/FCFF, P/E, P/FCFE, unit value, replacement cost, and
-precedent transactions. Sales multiples require an explicit margin and reinvestment bridge.
-Historical multiples are evidence about prior expectations and rates, not intrinsic value.
-
-Asset plays and special situations generally require their own arithmetic:
-
-- sum-of-parts with segment-specific methods and corporate-cost allocation;
-- liquidation or realizable NAV with asset haircuts, liabilities, tax, and timing;
-- transaction outcomes with payoff, probability, timing, break value, and interim cash flows;
-  and
-- annualized expected return rather than an unadjusted spread.
-
-Do not turn uncertain legal interpretation into a precise probability without qualified support.
-
-## Discount rate
-
-No fixed WACC or required-return table is timeless or company-specific. Derive a rate from
-current inputs, document the date and sources, and sensitize it.
-
-For an enterprise DCF:
-
-```text
-cost of equity = risk-free rate + beta × equity risk premium
-WACC = E/(D+E) × cost of equity + D/(D+E) × pre-tax cost of debt × (1 − tax rate)
-```
-
-Add country or other risk components only when they are not already captured elsewhere. Use
-market-value capital weights where observable. Estimate debt cost from current borrowing terms,
-yield, or a defensible default spread rather than the historical coupon.
-
-A bottom-up beta can be useful: choose operationally comparable firms, unlever their equity
-betas using consistent market D/E and tax assumptions, take a robust central estimate, and
-re-lever for a defensible current or target capital structure. But beta is a noisy model input,
-not a fact. A thin or poor peer set may justify broader industry data, an alternative required
-return, or wider sensitivity rather than false precision.
-
-Using WACC for FCFF and then subtracting debt is not double-counting. WACC discounts operating
-cash flow using financing costs; the debt subtraction allocates enterprise value to common
-equity. Double-counting occurs when the same expected loss, lease burden, pension contribution,
-or distress effect is embedded in both cash flow and an additional adjustment without
-reconciliation.
-
-If leverage or survival changes across scenarios, reflect financing costs, refinancing,
-dilution, and default risk explicitly. A single normalized WACC can conceal the path dependency
-of a distressed equity.
-
-The memo should show enough of the derivation for a reader to replace the rate, but it need not
-force a ceremonial subsection or peer-beta table when another method is better supported.
-
-## Scenario design and margin of safety
-
-Name scenarios for the mechanism that differs, not merely bear/base/bull. At minimum disclose:
-
-- revenue or unit path;
-- operating margin and reinvestment;
-- taxes and working capital;
-- financing, dilution, and enterprise bridge;
-- discount and terminal assumptions; and
-- evidence supporting the scenario weight, if probabilities are used.
-
-Use sensitivity around the two or three variables that dominate value. Report value per share
-and the price discount or premium to each relevant outcome. Margin of safety is a conclusion
-about downside, uncertainty, and required return; no universal percentage substitutes for the
-quality of the inputs.
-
-## Method selection by thesis shape
-
-| Thesis shape | Usually useful | Common misuse |
-| :-- | :-- | :-- |
-| Compounder | operating DCF, reinvestment/runway cases, reverse check | extrapolating current ROIC forever |
-| Cash-burning growth | explicit operating forecast, price-reconciliation scenarios | growing a negative FCFF base |
-| Cyclical | mid-cycle EPV/DCF, trough balance sheet, asset or unit values | valuing peak earnings at a spot multiple |
-| Turnaround | explicit transition cases, failure case, financing path | applying target margins immediately |
-| Special situation | payoff tree, waterfall, SOTP, annualized return | DCF obscuring the binding event terms |
-| Deep value | realizable NAV/liquidation, burn and timing, EPV where durable | calling EPV or book value a hard floor |
-
-End with the range supported by the evidence, the assumptions that dominate it, and the
-conditions under which the range ceases to be useful.

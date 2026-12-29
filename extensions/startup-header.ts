@@ -110,7 +110,7 @@ function renderNarrow(theme: Theme, width: number, showPipeline: boolean): strin
   const lines = [
     "",
     `${corner} ${ink("SECSTACK")} ${corner}`,
-    copy("Bottom-Up Equity Research"),
+    copy("US Equity Research"),
   ];
 
   if (showPipeline) {

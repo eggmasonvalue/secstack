@@ -1,17 +1,32 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
 [project]
 name = "secstack"
-version = "0.3.0"
-description = "US market research skills (SECstack)"
+version = "1.0.0"
+description = "Unified US equity research CLI, valuation primitives, and skills (SECstack)"
 requires-python = ">=3.11"
-dependencies = []
+dependencies = [
+    "edgartools>=6.7.0",
+    "numpy>=2.0.0",
+    "pandas>=2.2.0",
+    "requests>=2.32.0",
+    "truststore>=0.10.0",
+    "yfinance>=1.9.0",
+]
+
+[project.scripts]
+secstack = "secstack.cli:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/secstack"]
 
 [tool.ruff]
-# Target Python version
 target-version = "py311"
 line-length = 100
 
 [tool.ruff.lint]
-# Enable standard rule groups
 select = [
     "E",    # pycodestyle errors
     "W",    # pycodestyle warnings
@@ -24,23 +39,30 @@ select = [
 ]
 
 ignore = [
-    "D100", # Missing docstring in public module (we can document this, but don't force it everywhere)
-    "D104", # Missing docstring in public package
-    "D203", # 1 blank line required before class docstring (conflict with D211)
-    "D213", # Multi-line docstring summary should start at the second line (conflict with D212)
-    "D103", # Missing docstring in public function (CLI entry points and helper functions do not need public API docs)
-    "E501", # Line too long (allow longer tables/descriptions/argument lists)
-    "RUF001", # String contains ambiguous character (e.g. sigma for standard deviation)
-    "RUF003", # Comment contains ambiguous character (e.g. en-dash or decorations)
+    "D100",
+    "D103",
+    "D104",
+    "D105",
+    "D107",
+    "D203",
+    "D213",
+    "E501",
+    "RUF001",
+    "RUF003",
 ]
 
 [tool.ruff.lint.pydocstyle]
 convention = "google"
 
 [tool.ruff.lint.isort]
-known-first-party = ["diligence", "edgar", "market", "pitch-like-lou", "screen"]
+known-first-party = ["secstack"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
 
 [dependency-groups]
 dev = [
+    "pytest>=8.3.0",
     "ruff>=0.15.18",
 ]

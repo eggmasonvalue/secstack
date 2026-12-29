@@ -1,84 +1,89 @@
 ---
 name: market
 description: >-
-  Retrieve current public market data and earnings-call transcripts for US-listed stocks via
-  Yahoo Finance: quotes, market capitalization, shares, price history and trailing returns,
-  industry context, peer tables, and transcript text. Use when a task needs a current market
-  snapshot, performance calculation, Yahoo peer or industry data, a market-data field, or an
-  earnings-call transcript.
+  Retrieve live Yahoo Finance market data and earnings-call transcripts for US-listed
+  (exchange and OTC) equities: quotes, daily OHLCV bars, trailing returns and ADV liquidity,
+  industry/sector peer tables, consensus estimates, event calendars, and cached transcripts
+  with offline speaker-turn search.
 ---
 
 # Market
 
-Retrieve market context and transcript text without turning the result into an investment
-conclusion.
+Pull live market context via `secstack market` and earnings-call transcripts via `secstack calls`. Every command emits flat homogeneous JSONL on stdout (`--format jsonl|json|csv|table`, `--fields`, `--output-limit`, `--out`), accepts multiple positional tickers or `-` on stdin, and normalizes all rates to decimal `*_fraction` fields.
 
-## Runtime and paths
-
-Resolve bundled paths relative to this `SKILL.md`. Invoke scripts by absolute path while keeping
-the shell working directory at the research workspace. This puts the default
-`./transcript-cache` beside the work rather than inside the installed skill; alternatively pass
-`--cache-dir`.
-
-The packaged SECstack profile already exposes this skill's Python dependencies. For standalone
-use, run `uv sync --project "<skill-dir>"`, then either activate that environment or prefix the
-examples below with `uv run --project "<skill-dir>"`. `fetch_transcripts.py` also requires the
-`agent-browser` binary and its one-time browser installation (`agent-browser install`). No API key
-or SEC identity is required.
-
-## Choose a route
-
-### Snapshot, returns, industry, and peers
-
-`fetch_market_data.py` prints a live Markdown report to stdout. It does not cache time-sensitive
-market data.
+## Market Data (`secstack market`)
 
 ```bash
-python "<skill-dir>/scripts/fetch_market_data.py" --ticker AAPL
-python "<skill-dir>/scripts/fetch_market_data.py" --ticker AAPL --industry --peers
+# Live quote snapshot (price, market cap, shares, short interest, ownership, OTC flag)
+secstack market quote NVR AAPL --format table
+
+# Completed daily OHLCV bars with dividends and split ratios
+secstack market bars NVR --period 2y
+secstack market bars NVR --from 2025-01-01 --to 2025-12-31
+
+# Trailing price & total-return proxies (1m/3m/6m/1y/3y/5y) + 20-session ADV
+secstack market returns NVR --to 2026-06-15
+
+# Yahoo industry or sector peer table (accepts tickers or lowercase Yahoo keys)
+secstack market peers NVR
+secstack market peers semiconductors --level industry
+
+# Consensus EPS and revenue estimates (0q, +1q, 0y, +1y) and upcoming dates
+secstack market estimates NVR --format table
+secstack market calendar NVR
 ```
 
-The default report includes common trailing windows available inside the requested history period.
-Use `--period` to change how much history is fetched. For a different interval or field, use the
-runtime-discovery route below rather than treating the bundled report as Yahoo's full schema.
+### Important Data Semantics
 
-### Earnings-call transcripts
+- **Venue-derived `is_otc`:** `market quote` derives `is_otc` from Yahoo's exchange codes (`OID`, `OQB`, `OQX`, `PNK`, `OEM`, `OTC*`, or `GREY`), returning `null` if Yahoo omits exchange metadata. Thinly traded OTC tickers may have sparse bars, missing estimates, or absent Yahoo snapshots.
+- **Currency separation:** `quote_currency` (listing currency) and `financial_currency` (reporting currency) are kept strictly distinct. When they differ (common on US-listed ADRs/FPIs), `warnings` includes `mixed_currency` because `vendor_ev` and `trailing_dividend_yield_fraction` may mix currencies.
+- **`vendor_ev` and share counts:** `vendor_ev` is Yahoo's raw `enterpriseValue` and frequently lags debt issuances, multi-class share counts, preferred claims, or ADR ratios. `shares_outstanding`, `implied_shares`, and `float_shares` can diverge on dual-class issuers — treat Yahoo shares and `vendor_ev` as orientation only, and build the enterprise-to-equity bridge from primary SEC filings (`edgar`).
+- **Stale short interest:** Check `short.as_of`. If Yahoo's short-interest date is older than 90 days, `warnings` emits `stale_short_interest`.
+- **Completed sessions only:** `market bars` and `market returns` exclude today's in-progress US session before 16:15 America/New_York so trailing returns and 20-session ADV (`adv20_shares`, `adv20_notional`) are reproducible.
 
-List the periods Yahoo currently exposes, then request the exact period or latest count needed:
+## Earnings-Call Transcripts (`secstack calls`)
+
+Transcripts are fetched from Yahoo Finance (Quartr) via `agent-browser` and cached atomically under `./sec-cache/calls/<TICKER>/<Q>-FY<YYYY>.md` alongside structured speaker-turn JSONL (`<Q>-FY<YYYY>.turns.jsonl`).
 
 ```bash
-python "<skill-dir>/scripts/fetch_transcripts.py" --ticker AAPL --list
-python "<skill-dir>/scripts/fetch_transcripts.py" --ticker AAPL --latest 1
-python "<skill-dir>/scripts/fetch_transcripts.py" --ticker AAPL --year 2025
-python "<skill-dir>/scripts/fetch_transcripts.py" --ticker AAPL --quarter Q3 --year 2025
+# List available periods on Yahoo, or list local cache offline
+secstack calls list NVR
+secstack calls list NVR --cached-only
+
+# Download latest N calls or a specific fiscal period (emits artifact pointers)
+secstack calls get NVR --latest 4
+secstack calls get NVR --year 2025 --quarter Q3
+
+# Search cached speaker turns offline (omit tickers to search all cached issuers)
+secstack calls search "lot options" NVR --section qa
+secstack calls search "margin|inventory" NVR LEN --last 4 --speaker "CEO" --regex
 ```
 
-Downloads are written to `<cache>/<TICKER>/transcripts/Q3-FY2026.md` and reused on later runs.
-Artifact-producing mode emits one absolute path per completed transcript to stdout and diagnostics
-to stderr. A partial or total retrieval failure exits nonzero rather than masquerading as an empty
-period.
+- Each Yahoo speaker block is stored as one turn record, so long prepared remarks span consecutive records.
+- Quartr transcripts are third-party transcriptions and occasionally mis-transcribe numbers or proper nouns; cross-check load-bearing figures against the issuer's 8-K release or 10-Q/10-K.
 
-Each file preserves the Yahoo source URL and, when present, separates prepared remarks from Q&A.
-Transcript text and speaker attribution are third-party data; verify a consequential quote against
-the issuer's own transcript, webcast, or filing when available.
+## Composing Pipelines
 
-## Runtime discovery beyond the wrappers
+```bash
+# Pull peer tickers, then quote and rank by 20-session dollar liquidity
+secstack market peers NVR --fields ticker \
+  | secstack market returns - --fields ticker,last_close,adv20_notional,returns.1y.price_return_fraction --format table
 
-The bundled scripts cover frequent jobs, not the limits of `yfinance`. Inspect the installed API
-instead of guessing field names or assuming a fixed metric template:
+# Download the latest 2 calls for a peer cohort and grep offline for a theme
+secstack market peers NVR --fields ticker --output-limit 5 \
+  | secstack calls get - --latest 2
+secstack calls search "incentives" --section qa --format table
+```
 
-```python
+## Direct `yfinance` Escape Hatch
+
+For option chains, custom bar intervals, holder tables, or other Yahoo fields outside the bundled commands, drop into the locked environment directly:
+
+```bash
+secstack python -c '
 import yfinance as yf
-
-ticker = yf.Ticker("AAPL")
-print([name for name in dir(ticker) if not name.startswith("_")])
-print(sorted((ticker.info or {}).keys()))
-help(ticker.history)
-
-industry = yf.Industry((ticker.info or {})["industryKey"])
-print([name for name in dir(industry) if not name.startswith("_")])
+t = yf.Ticker("NVR")
+print("EXPIRATIONS:", t.options[:5])
+print("INFO KEYS:", sorted((t.info or {}).keys()))
+'
 ```
-
-Use this route for calendars, options, holders, financial tables, custom return windows, or other
-Yahoo fields. Report the field name, period, units, and retrieval date. Treat missing or stale data
-as missing; do not silently substitute a different field or period.

@@ -2,8 +2,8 @@
   "$schema": "https://antigravity.google/schemas/v1/plugin.json",
   "name": "secstack",
   "displayName": "SECstack",
-  "version": "0.3.0",
-  "description": "Isolated bottom-up equity research agent and five composable skills for US-listed companies.",
+  "version": "1.0.0",
+  "description": "Isolated US equity research agent, unified secstack CLI, and five research skills.",
   "author": {
     "name": "eggmasonvalue",
     "url": "https://github.com/eggmasonvalue"

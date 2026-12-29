@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+export UV_PROJECT_ENVIRONMENT="${SECSTACK_VENV:-${XDG_CACHE_HOME:-$HOME/.cache}/secstack/venv}"
+exec uv run --quiet --project "$root" --no-dev --frozen secstack "$@"

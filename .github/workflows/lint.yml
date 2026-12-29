@@ -1,4 +1,4 @@
-name: Linting
+name: Linting & Tests
 
 on:
   push:
@@ -7,7 +7,7 @@ on:
     branches: [ "main", "master" ]
 
 jobs:
-  python-lint:
+  python:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -18,10 +18,13 @@ jobs:
           enable-cache: true
 
       - name: Run Ruff Check
-        run: uv run ruff check .
+        run: uv run --frozen ruff check .
 
       - name: Run Ruff Format Check
-        run: uv run ruff format --check .
+        run: uv run --frozen ruff format --check .
+
+      - name: Run Unit & Contract Tests
+        run: uv run --frozen pytest
 
   markdown-lint:
     runs-on: ubuntu-latest

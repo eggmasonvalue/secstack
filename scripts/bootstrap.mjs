@@ -1,11 +1,14 @@
 #!/usr/bin/env node
 /**
  * Install SECstack and its independently managed Pi packages into the isolated
- * SECstack profile.
+ * SECstack profile (~/.pi/secstack-agent).
  *
- * This script deliberately changes the SECstack profile's package list,
- * shell command prefix, quietStartup setting, allowScripts in the profile's npm
- * root, and optional Bash launcher.
+ * Manages:
+ *   - SECstack's curated package entries in settings.json
+ *   - Profile shellCommandPrefix exposing `secstack` (`bin/`) and `agent-browser`
+ *   - Profile-local Python environment synced from the root pyproject.toml + uv.lock
+ *   - Relative SYSTEM.md symlink into the installed SECstack package
+ *   - Optional `secpi` Bash launcher in ~/.bashrc
  */
 import { execFileSync } from "node:child_process";
 import {
@@ -32,25 +35,29 @@ const npmBin = join(npmDir, "node_modules", ".bin");
 const venvDir = join(agentDir, ".venv");
 const systemPromptPath = join(agentDir, "SYSTEM.md");
 const bashrcPath = join(homedir(), ".bashrc");
+
 const secstackSource = "git:github.com/eggmasonvalue/secstack";
 const piSetupSource = "git:github.com/eggmasonvalue/pi-setup";
 const contextInspectorSource =
   "git:github.com/eggmasonvalue/pi-context-inspector";
 const bitterMemorySource = "git:github.com/eggmasonvalue/pi-bitter-memory";
-const legacySystemPromptViewerSource =
-  "git:github.com/eggmasonvalue/pi-system-prompt-viewer";
-const legacyPiFreeflowSource = "git:github.com/trefeon/pi-freeflow";
 const agentBrowserSource = "npm:agent-browser";
 
-const managedSources = [
+// Legacy sources stripped from settings.packages without ever reinstalling them.
+const legacySources = [
+  "git:github.com/eggmasonvalue/pi-system-prompt-viewer",
+  "git:github.com/trefeon/pi-freeflow",
+];
+
+const installSources = [
   secstackSource,
   piSetupSource,
   contextInspectorSource,
   bitterMemorySource,
-  legacySystemPromptViewerSource,
-  legacyPiFreeflowSource,
   agentBrowserSource,
 ];
+
+const managedSources = [...installSources, ...legacySources];
 
 const desiredPackages = [
   secstackSource,
@@ -151,23 +158,23 @@ function mergeSettings() {
     ...desiredPackages,
   ];
 
-  // Pi evaluates shellCommandPrefix inside Bash. Add both virtualenv layouts;
-  // the non-existent layout is harmless and this works in Git Bash on Windows
-  // as well as Bash on macOS/Linux.
-  const pathCommand =
-    'export PATH="$HOME/.pi/secstack-agent/.venv/Scripts:$HOME/.pi/secstack-agent/.venv/bin:$HOME/.pi/secstack-agent/npm/node_modules/.bin:$PATH"';
-  const prefix =
+  // Expose the tracked `bin/secstack` shim (which auto-syncs to uv.lock on
+  // `pi update`), the profile venv binaries, and Pi-managed npm binaries.
+  const managedPrefix =
+    'export SECSTACK_VENV="$HOME/.pi/secstack-agent/.venv" ' +
+    'PATH="$HOME/.pi/secstack-agent/git/github.com/eggmasonvalue/secstack/bin:' +
+    "$HOME/.pi/secstack-agent/.venv/Scripts:" +
+    "$HOME/.pi/secstack-agent/.venv/bin:" +
+    '$HOME/.pi/secstack-agent/npm/node_modules/.bin:$PATH"';
+
+  const existingLines =
     typeof settings.shellCommandPrefix === "string"
       ? settings.shellCommandPrefix
-      : "";
-  if (!prefix.includes(managedPathMarker)) {
-    settings.shellCommandPrefix = prefix
-      ? `${prefix}\n${pathCommand}`
-      : pathCommand;
-  }
+          .split(/\r?\n/)
+          .filter((line) => line.trim() && !line.includes(managedPathMarker))
+      : [];
+  settings.shellCommandPrefix = [...existingLines, managedPrefix].join("\n");
 
-  // Silence Pi's default startup banner and raw resource listing so SECstack's
-  // custom startup header and interactive capability pipeline take center stage.
   settings.quietStartup = true;
 
   const temp = join(agentDir, `.settings.${process.pid}.tmp`);
@@ -177,34 +184,15 @@ function mergeSettings() {
 
 function ensurePythonEnvironment() {
   const uv = findUv();
-  const projects = [
-    installedSecstackPath("agents", "secstack", "skills", "screen"),
-    installedSecstackPath("agents", "secstack", "skills", "edgar"),
-    installedSecstackPath("agents", "secstack", "skills", "market"),
-  ];
-  for (const project of projects) {
-    const pyproject = join(project, "pyproject.toml");
-    const lockfile = join(project, "uv.lock");
-    for (const file of [pyproject, lockfile]) {
-      if (!existsSync(file)) {
-        throw new Error(`Installed SECstack package is missing ${file}`);
-      }
+  const project = installedSecstackPath();
+  for (const file of [join(project, "pyproject.toml"), join(project, "uv.lock")]) {
+    if (!existsSync(file)) {
+      throw new Error(`Installed SECstack package is missing ${file}`);
     }
-    // Each skill owns its dependency graph. Keep prior skills' packages in the
-    // shared profile environment while syncing the next one.
-    run(
-      uv,
-      [
-        "sync",
-        "--project",
-        project,
-        "--no-dev",
-        "--inexact",
-        "--frozen",
-      ],
-      { UV_PROJECT_ENVIRONMENT: venvDir },
-    );
   }
+  run(uv, ["sync", "--project", project, "--no-dev", "--frozen"], {
+    UV_PROJECT_ENVIRONMENT: venvDir,
+  });
 }
 
 function linkSystemPrompt() {
@@ -249,14 +237,10 @@ function launcherBlock() {
 secpi() {
   local agent_dir="$HOME/.pi/secstack-agent"
   local venv="$agent_dir/.venv"
+  local pkg_bin="$agent_dir/git/github.com/eggmasonvalue/secstack/bin"
 
-  if [ -f "$venv/Scripts/activate" ]; then
-    . "$venv/Scripts/activate"
-  elif [ -f "$venv/bin/activate" ]; then
-    . "$venv/bin/activate"
-  fi
-
-  export PATH="$venv/Scripts:$venv/bin:$agent_dir/npm/node_modules/.bin:$PATH"
+  export SECSTACK_VENV="$venv"
+  export PATH="$pkg_bin:$venv/Scripts:$venv/bin:$agent_dir/npm/node_modules/.bin:$PATH"
   PI_CODING_AGENT_DIR="$agent_dir" pi "$@"
 }
 ${launcherEnd}`;
@@ -282,13 +266,13 @@ function installLauncher() {
 }
 
 function escapeRegExp(value) {
-  return value.replace(/[.*+?^${}()|[\[\]\\]/g, "\\$&");
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
 async function offerLauncher() {
   if (!process.stdin.isTTY || !process.stdout.isTTY) {
     console.log(
-      `Launcher not offered because bootstrap is not running in an interactive Bash terminal.`,
+      "Launcher not offered because bootstrap is not running in an interactive Bash terminal.",
     );
     return;
   }
@@ -335,7 +319,7 @@ function ensureNpmAllowScripts() {
 async function main() {
   console.log(`Configuring SECstack Pi under ${agentDir}`);
   ensureNpmAllowScripts();
-  for (const source of managedSources) {
+  for (const source of installSources) {
     runPi(["install", source]);
   }
   mergeSettings();
@@ -345,12 +329,11 @@ async function main() {
   await offerLauncher();
 
   console.log("\nSECstack Pi bootstrap complete.");
-  console.log("Update everything Pi-managed with:");
-  console.log("  secpi update --extensions");
+  console.log("Verify environment with: secstack doctor --live");
+  console.log("Update everything Pi-managed with: secpi update --extensions");
   console.log(
     "One-time browser setup (if not already done): agent-browser install",
   );
-  console.log("Verify from the SECstack profile: agent-browser --version");
 }
 
 try {
