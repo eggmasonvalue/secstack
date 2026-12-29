@@ -10,7 +10,7 @@ on:
         description: "Filing date to scan (YYYY-MM-DD or 'yesterday')"
         default: "yesterday"
       lookback:
-        description: "Days to look back for cluster detection"
+        description: "Weekdays to look back for cluster detection"
         default: "5"
       zscore:
         description: "Z-score threshold for rip/dip tagging"
@@ -22,40 +22,41 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-
       - name: Install uv
         uses: astral-sh/setup-uv@v5
         with:
           enable-cache: true
 
-      - name: Install dependencies
-        working-directory: agents/secstack/skills/screen
-        run: |
-          uv sync
-          uv pip list
-
       - name: Run insider scan
+        id: scan
         env:
           EDGAR_IDENTITY: ${{ secrets.EDGAR_IDENTITY }}
-          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
-        working-directory: agents/secstack/skills/screen
         run: |
-          DATE="${{ github.event.inputs.date || 'yesterday' }}"
-          LOOKBACK="${{ github.event.inputs.lookback || '5' }}"
+          END="${{ github.event.inputs.date || 'yesterday' }}"
+          DAYS="${{ github.event.inputs.lookback || '5' }}"
           ZSCORE="${{ github.event.inputs.zscore || '1.5' }}"
 
-          uv run python scripts/scan_insiders.py \
-            --date "$DATE" \
-            --lookback "$LOOKBACK" \
-            --zscore "$ZSCORE"
+          code=0
+          ./bin/secstack scan insiders \
+            --end "$END" \
+            --days "$DAYS" \
+            --zscore "$ZSCORE" \
+            --min-mcap 50000000 \
+            --max-mcap 10000000000 \
+            --out scan.jsonl || code=$?
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+          [ "$code" -eq 0 ] || [ "$code" -eq 3 ]
+
+      - name: Deliver Discord alerts
+        if: ${{ env.DISCORD_WEBHOOK_URL != '' }}
+        env:
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+        run: ./bin/secstack notify discord scan.jsonl --only-new
 
       - name: Upload scan results
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: insider-scan-${{ github.run_id }}
-          path: agents/secstack/skills/screen/screen-cache/insiders/
+          path: scan.jsonl
           retention-days: 90

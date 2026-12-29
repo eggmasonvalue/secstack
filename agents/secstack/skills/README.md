@@ -1,66 +1,41 @@
-# SECstack skills
+# SECstack Skills
 
-SECstack is a composable stack of five [agent skills](https://agentskills.io/home) for
-bottom-up equity research on US-listed companies. Each skill can stand on its own; together
-they form a research pipeline.
+Five composable [agent skills](https://agentskills.io/home) for long-only fundamental research on US-listed (exchange and OTC) equities, all backed by the unified `secstack` CLI (`src/secstack/`).
 
-## The stack
+## The Stack
 
-| Layer | Skill | Job |
-|---|---|---|
-| **Discovery** | [`screen`](screen/) | Scan SEC filings and market data to surface new investment ideas. |
-| **Data** | [`edgar`](edgar/) | Retrieve and extract SEC filings, ownership, and 13F holder data. |
-| **Data** | [`market`](market/) | Pull prices, returns, peers, sector screens, and transcripts. |
-| **Analysis** | [`diligence`](diligence/) | Turn one operating company into scoped analysis or an auditable investment memo. |
-| **Voice** | [`pitch-like-lou`](pitch-like-lou/) | Render a finished thesis as a VIC-style pitch. |
+| Layer | Skill | CLI groups | Job |
+|---|---|---|---|
+| **Discovery** | [`screen`](screen/) | `secstack scan` | Surface US exchange and OTC candidates from Form 4 clusters, 13Ds, Yahoo screens, EDGAR themes, and 8-K events. |
+| **Data** | [`edgar`](edgar/) | `secstack company`, `filings`, `facts`, `financials`, `owners` | Pull SEC filings, sections, exhibits, diffs, XBRL facts/statements, Form 4s, 13D/Gs, and 13Fs. |
+| **Data** | [`market`](market/) | `secstack market`, `calls` | Pull Yahoo quotes, daily bars, trailing returns, peers, consensus estimates, calendars, and earnings-call transcripts. |
+| **Analysis** | [`diligence`](diligence/) | `secstack value` | Underwrite one US-listed equity from primary records into a scoped answer or full investment memo. |
+| **Pitch** | [`pitch-like-lou`](pitch-like-lou/) | — | Distill completed long-only underwriting into a tight, numbers-first VIC-style pitch. |
 
-## Data flow
+An Antigravity-only [`run-workflow`](run-workflow/) skill documents `run_workflow` fan-out patterns using `worker.md`; Pi excludes it via `package.json`.
+
+## Pipeline
 
 ```text
-  screen  (surfaces tickers)
-       │
-       ▼
-  diligence  (deep dive on one ticker)
-       ├── edgar  (filings and ownership)
-       ├── market  (price, peers, transcripts)
-       ▼
-  pitch-like-lou  (finished pitch)
+  screen  (surface tickers)
+     │
+     ▼
+  diligence  (underwrite one issuer)
+     ├── edgar   (filings, XBRL, ownership)
+     ├── market  (price, peers, transcripts)
+     ├── value   (DCF, reverse DCF, EPV, bridge, payoff, grids)
+     ▼
+  pitch-like-lou  (optional VIC-style pitch distillation)
 ```
 
-`diligence` is the conductor. It decides what to pull, reasons over the evidence,
-values the business, and produces the requested analysis or full memo. The data skills supply
-the underlying evidence.
+## Shared CLI Contract
 
-`screen` and `edgar` are independent data sources. `market` is also
-swappable: the analyst can use a different market-data provider without changing its
-reasoning workflow.
+All data, discovery, and valuation commands run through one binary (`secstack` on `PATH` in Pi; `<plugin-root>/bin/secstack` in Antigravity):
 
-The voice skill renders from a finished thesis; it is not an idea generator.
+- **Stdout:** Flat homogeneous JSONL by default (raw unrounded numbers, decimal `*_fraction` rates, ISO dates, 10-digit CIKs, dashed accessions), with `--format jsonl|json|csv|table`, `--fields a,b.c`, `--output-limit`, and `--out`.
+- **Stderr & exit codes:** Silent stderr on exit `0` (`-v` enables progress); structured JSONL diagnostics on error (`1` failed, `2` usage/setup, `3` partial batch).
+- **Composition:** Multi-target positional arguments and `-` stdin piping across commands.
+- **Cache:** Large text artifacts (filings, sections, exhibits, transcripts) cache atomically under `./sec-cache/` (CIK-keyed for issuers, `calls/<TICKER>/` for transcripts); stdout emits an `artifact` record with `path`. Manage via `secstack cache {path,list,prune}`.
+- **Escape hatch:** `secstack python -c '...'` runs Python inside the locked environment with UTF-8 stdio, OS TLS truststore, `edgartools`, `yfinance`, `pandas`, `numpy`, and `secstack.value` pre-bootstrapped.
 
-**Production order for a full thesis:** screen → diligence → memo → optionally
-pitch-like-lou.
-
-## Progressive disclosure
-
-Each skill keeps its `SKILL.md` entry point concise. Detailed guidance lives in
-`references/`, executable helpers live in `scripts/`, and configuration/assets stay beside
-the skill that owns them. Load only the guide or script required for the current task.
-
-## Skill resources
-
-- [`screen`](screen/) contains configurable market screens, SEC discovery
-  scanners, conference discovery, and theme search.
-- [`edgar`](edgar/) contains filing, financial, ownership, and 13F
-  retrieval helpers.
-- [`market`](market/) contains Yahoo Finance market and transcript helpers.
-- [`diligence`](diligence/) contains valuation arithmetic and memo frameworks.
-- [`pitch-like-lou`](pitch-like-lou/) contains the pitch-writing workflow and reference corpus.
-
-Each skill's README documents its dependencies and usage. Invoke installed artifact-producing
-scripts from the research workspace so their git-ignored runtime caches stay beside the work.
-
-## Research scope
-
-These skills produce research, not advice. Filings-first grounding, verified-versus-assumed
-tagging, and pre-mortem analysis keep an LLM's fluent prose tethered to auditable evidence so
-a human can reach their own judgment.
+Each skill keeps `SKILL.md` terse and moves deep domain traps into `references/`. Load only the guide required for the question.

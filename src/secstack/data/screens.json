@@ -1,0 +1,84 @@
+{
+  "universe": {
+    "region": "us",
+    "market_cap_min": 50000000,
+    "market_cap_max": 10000000000
+  },
+  "screens": [
+    {
+      "id": "near-52wk-low",
+      "name": "Near 52-Week Low",
+      "description": "Price no more than 15% above the 52-week low, largest 52-week decliners first",
+      "filters": [
+        {"field": "fiftytwowkpercentchange", "op": "lte", "value": 15}
+      ],
+      "local_filter": [
+        {"field": "price_to_low_52w", "op": "lte", "value": 1.15}
+      ],
+      "sort": {"field": "fiftytwowkpercentchange", "asc": true}
+    },
+    {
+      "id": "high-short-interest",
+      "name": "High Short Interest",
+      "description": "Short interest of at least 15% of float and 3-month average daily volume of at least 100,000 shares",
+      "filters": [
+        {"field": "short_percentage_of_float.value", "op": "gte", "value": 15},
+        {"field": "avgdailyvol3m", "op": "gte", "value": 100000}
+      ],
+      "sort": {"field": "short_percentage_of_float.value", "asc": false}
+    },
+    {
+      "id": "short-covering",
+      "name": "Shorts Covering",
+      "description": "Short interest down more than 20% while at least 5% of float remains short",
+      "filters": [
+        {"field": "short_interest_percentage_change.value", "op": "lt", "value": -20},
+        {"field": "short_percentage_of_float.value", "op": "gte", "value": 5}
+      ],
+      "sort": {"field": "short_interest_percentage_change.value", "asc": true}
+    },
+    {
+      "id": "insider-heavy",
+      "name": "High Insider Ownership",
+      "description": "Yahoo-reported insider ownership of at least 15%",
+      "filters": [
+        {"field": "pctheldinsider", "op": "gte", "value": 15}
+      ],
+      "sort": {"field": "pctheldinsider", "asc": false}
+    },
+    {
+      "id": "fallen-from-grace",
+      "name": "40-60% Below 52-Week High",
+      "description": "Price 40% to 60% below the 52-week high; default market cap of at least $200M",
+      "market_cap_min": 200000000,
+      "filters": [
+        {"field": "fiftytwowkpercentchange", "op": "gte", "value": -60}
+      ],
+      "local_filter": [
+        {"field": "price_to_high_52w", "op": "gte", "value": 0.4},
+        {"field": "price_to_high_52w", "op": "lte", "value": 0.6}
+      ],
+      "sort": {"field": "fiftytwowkpercentchange", "asc": true}
+    },
+    {
+      "id": "low-institutional",
+      "name": "Low Institutional Ownership",
+      "description": "Yahoo-reported institutional ownership of at most 30%; default market cap of at least $200M",
+      "market_cap_min": 200000000,
+      "filters": [
+        {"field": "pctheldinst", "op": "lte", "value": 30}
+      ],
+      "sort": {"field": "pctheldinst", "asc": true}
+    },
+    {
+      "id": "forgotten",
+      "name": "Flat 52-Week Return",
+      "description": "Trailing 52-week price change between -10% and +10%",
+      "filters": [
+        {"field": "fiftytwowkpercentchange", "op": "gte", "value": -10},
+        {"field": "fiftytwowkpercentchange", "op": "lte", "value": 10}
+      ],
+      "sort": {"field": "fiftytwowkpercentchange", "asc": true}
+    }
+  ]
+}
