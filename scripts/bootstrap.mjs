@@ -71,6 +71,7 @@ const desiredPackages = [
       "extensions/cache-ttl-timer.ts",
       "extensions/notify.ts",
       "extensions/session-context.ts",
+      "extensions/session-namer.ts",
       "extensions/shake.ts",
       "extensions/tavily-web.ts",
       "extensions/tool-descriptions.ts",
