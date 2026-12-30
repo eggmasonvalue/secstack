@@ -125,9 +125,9 @@ Python dependencies stay aligned automatically after updates.
   research-agent prompt envelope (`restore-tool-envelope.ts`), and startup header
   (`startup-header.ts`)
 - `git:github.com/eggmasonvalue/pi-setup` — selected extensions (`annotate`, `btw`,
-  `cache-ttl-timer`, `notify`, `session-context`, `shake`, `tavily-web`, `tool-descriptions`,
-  `vibe-spinner`) and themes (`midnight-pastel`, `pastel-dark`, `pastel-light`); coding skills
-  excluded
+  `cache-ttl-timer`, `notify`, `session-context`, `session-namer`, `shake`, `tavily-web`,
+  `tool-descriptions`, `vibe-spinner`) and themes (`midnight-pastel`, `pastel-dark`,
+  `pastel-light`); coding skills excluded
 - `git:github.com/eggmasonvalue/pi-context-inspector` — `/system-context` overlay
 - `git:github.com/eggmasonvalue/pi-bitter-memory` — compaction archives and workspace session
   search
